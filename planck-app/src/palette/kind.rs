@@ -28,13 +28,13 @@ impl PaletteKind {
     /// The symbol/prefix that is used to signify the behavior of the palette.
     pub fn symbol(&self) -> &'static str {
         match &self {
+            // Sublime Text's `:` and `@`, VS Code's `>` for commands.
             PaletteKind::PaletteHelp => "?",
-            PaletteKind::Line => "/",
+            PaletteKind::Line => ":",
             PaletteKind::DocumentSymbol => "@",
             PaletteKind::WorkspaceSymbol => "#",
-            // PaletteKind::GlobalSearch => "?",
-            PaletteKind::Workspace => ">",
-            PaletteKind::Command => ":",
+            PaletteKind::Workspace => "%",
+            PaletteKind::Command => ">",
             PaletteKind::TerminalProfile => "<",
             PaletteKind::File
             | PaletteKind::Reference
@@ -54,11 +54,11 @@ impl PaletteKind {
     pub fn from_input(input: &str) -> PaletteKind {
         match input {
             _ if input.starts_with('?') => PaletteKind::PaletteHelp,
-            _ if input.starts_with('/') => PaletteKind::Line,
+            _ if input.starts_with(':') => PaletteKind::Line,
             _ if input.starts_with('@') => PaletteKind::DocumentSymbol,
             _ if input.starts_with('#') => PaletteKind::WorkspaceSymbol,
-            _ if input.starts_with('>') => PaletteKind::Workspace,
-            _ if input.starts_with(':') => PaletteKind::Command,
+            _ if input.starts_with('%') => PaletteKind::Workspace,
+            _ if input.starts_with('>') => PaletteKind::Command,
             _ if input.starts_with('<') => PaletteKind::TerminalProfile,
             _ => PaletteKind::File,
         }
