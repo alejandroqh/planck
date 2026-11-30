@@ -33,6 +33,11 @@
         </screenshot>
     </screenshots>
     <releases>
+        <release version="1.3.0" date="2026-11-30" type="stable">
+            <description>
+                <p>Typing in the file palette also finds text inside files, across every folder of a space, and the palette prefixes follow Sublime Text. Jinja2 and VHDL get syntax highlighting.</p>
+            </description>
+        </release>
         <release version="1.2.2" date="2026-11-25" type="stable">
             <description>
                 <p>The unsaved-changes dialog buttons are filled in the theme's colors, and long file names wrap inside the dialog.</p>

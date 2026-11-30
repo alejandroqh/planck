@@ -1,5 +1,16 @@
 # Changelog
 
+## Planck 1.3.0 (2026-11-30)
+
+### Features
+- Typing in the file palette (the title bar box or Ctrl+P) also searches text inside files, with no prefix: file names come first, then matching lines as `path:line` and the line with the match in bold. Text search starts at 3 characters, ignores case and shows up to 200 lines
+- In a space with several folders, the file palette and the Search panel cover every folder, and paths start with the folder's name as in the explorer
+- Palette prefixes follow Sublime Text: `:` goes to a line, `>` runs commands and `%` opens a recent folder or space. `/` is no longer a prefix. Keyboard shortcuts are unchanged
+- Jinja2 (`.jinja`, `.jinja2`, `.j2`) and VHDL (`.vhd`, `.vhdl`) syntax highlighting
+
+### Bug Fixes
+- Showing other files in an open diff tab no longer applies the previous diff's line ranges to them
+
 ## Planck 1.2.2 (2026-11-25)
 
 ### Changes
