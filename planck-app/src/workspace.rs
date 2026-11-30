@@ -95,6 +95,31 @@ impl PlanckWorkspace {
         }
     }
 
+    /// `path` relative to its root folder; in a space with several folders it is
+    /// led by that folder's name, as the explorer shows it.
+    pub fn relative_path(&self, path: &Path) -> PathBuf {
+        if self.folders.len() > 1
+            && let Some((folder, rel)) = self
+                .folders
+                .iter()
+                .find_map(|f| Some((f, path.strip_prefix(&f.path).ok()?)))
+        {
+            let name = folder.name.clone().unwrap_or_else(|| {
+                folder
+                    .path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            });
+            return Path::new(&name).join(rel);
+        }
+        self.path
+            .as_ref()
+            .and_then(|root| path.strip_prefix(root).ok())
+            .unwrap_or(path)
+            .to_path_buf()
+    }
+
     pub fn display(&self) -> Option<String> {
         if let Some(space) = self.space.as_ref() {
             return Some(space.file_stem()?.to_string_lossy().to_string());
@@ -231,6 +256,32 @@ pub struct ExplorerInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn relative_path_names_the_space_folder() {
+        let folder = |path: &str, name: Option<&str>| SpaceFolder {
+            path: PathBuf::from(path),
+            name: name.map(str::to_string),
+        };
+        let mut ws = PlanckWorkspace {
+            path: Some(PathBuf::from("/a/api")),
+            ..Default::default()
+        };
+        let file = Path::new("/a/api/src/main.rs");
+        assert_eq!(ws.relative_path(file), PathBuf::from("src/main.rs"));
+        assert_eq!(
+            ws.relative_path(Path::new("/x/y.rs")),
+            PathBuf::from("/x/y.rs")
+        );
+
+        ws.space = Some(PathBuf::from("/a/s.planck-space"));
+        ws.folders = vec![folder("/a/api", None), folder("/b/web", Some("Front"))];
+        assert_eq!(ws.relative_path(file), PathBuf::from("api/src/main.rs"));
+        assert_eq!(
+            ws.relative_path(Path::new("/b/web/index.ts")),
+            PathBuf::from("Front/index.ts")
+        );
+    }
 
     #[test]
     fn space_folders_round_trip() {

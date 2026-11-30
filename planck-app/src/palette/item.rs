@@ -41,6 +41,11 @@ pub enum PaletteItemContent {
         path: PathBuf,
         location: EditorLocation,
     },
+    /// A line inside a file holding the file palette's input; `filter_text` is the line.
+    TextMatch {
+        path: PathBuf,
+        location: EditorLocation,
+    },
     DocumentSymbol {
         kind: SymbolKind,
         name: String,

@@ -56,6 +56,8 @@ const WORKSPACE_EVENT_TOKEN: WatchToken = WatchToken(2);
 
 pub struct Dispatcher {
     workspace: Option<PathBuf>,
+    /// Every root folder of the workspace; `workspace` is the first one.
+    folders: Vec<PathBuf>,
     pub proxy_rpc: ProxyRpcHandler,
     core_rpc: CoreRpcHandler,
     catalog_rpc: PluginCatalogRpcHandler,
@@ -79,6 +81,7 @@ impl ProxyHandler for Dispatcher {
                 self.window_id = window_id;
                 self.tab_id = tab_id;
                 self.workspace = folders.first().cloned();
+                self.folders.clone_from(&folders);
                 self.file_watcher.notify(FileWatchNotifier::new(
                     self.workspace.clone(),
                     self.core_rpc.clone(),
@@ -346,7 +349,7 @@ impl ProxyHandler for Dispatcher {
                 static WORKER_ID: AtomicU64 = AtomicU64::new(0);
                 let our_id = WORKER_ID.fetch_add(1, Ordering::SeqCst) + 1;
 
-                let workspace = self.workspace.clone();
+                let folders = self.folders.clone();
                 let buffers = self
                     .buffers
                     .iter()
@@ -362,7 +365,7 @@ impl ProxyHandler for Dispatcher {
                         search_in_path(
                             our_id,
                             &WORKER_ID,
-                            workspace
+                            folders
                                 .iter()
                                 .flat_map(|w| ignore::Walk::new(w).flatten())
                                 .chain(
@@ -727,43 +730,46 @@ impl ProxyHandler for Dispatcher {
                 );
             }
             GetFiles { .. } => {
-                let workspace = self.workspace.clone();
+                let folders = self.folders.clone();
                 let proxy_rpc = self.proxy_rpc.clone();
                 thread::spawn(move || {
-                    let result = if let Some(workspace) = workspace {
+                    let mut items = Vec::new();
+                    // Nested folders of a space would list the same file twice.
+                    let mut seen = HashSet::new();
+                    for workspace in &folders {
                         let git_folder =
-                            ignore::overrides::OverrideBuilder::new(&workspace)
+                            ignore::overrides::OverrideBuilder::new(workspace)
                                 .add("!.git/")
                                 .map(|git_folder| git_folder.build());
 
                         let walker = match git_folder {
                             Ok(Ok(git_folder)) => {
-                                ignore::WalkBuilder::new(&workspace)
+                                ignore::WalkBuilder::new(workspace)
                                     .hidden(false)
                                     .parents(false)
                                     .require_git(false)
                                     .overrides(git_folder)
                                     .build()
                             }
-                            _ => ignore::WalkBuilder::new(&workspace)
+                            _ => ignore::WalkBuilder::new(workspace)
                                 .parents(false)
                                 .require_git(false)
                                 .build(),
                         };
 
-                        let mut items = Vec::new();
                         for path in walker.flatten() {
                             if let Some(file_type) = path.file_type()
                                 && file_type.is_file()
+                                && seen.insert(path.path().to_path_buf())
                             {
                                 items.push(path.into_path());
                             }
                         }
-                        Ok(ProxyResponse::GetFilesResponse { items })
-                    } else {
-                        Ok(ProxyResponse::GetFilesResponse { items: Vec::new() })
-                    };
-                    proxy_rpc.handle_response(id, result);
+                    }
+                    proxy_rpc.handle_response(
+                        id,
+                        Ok(ProxyResponse::GetFilesResponse { items }),
+                    );
                 });
             }
             GetOpenFilesContent {} => {
@@ -1185,6 +1191,7 @@ impl Dispatcher {
 
         Self {
             workspace: None,
+            folders: Vec::new(),
             proxy_rpc,
             core_rpc,
             catalog_rpc: plugin_rpc,

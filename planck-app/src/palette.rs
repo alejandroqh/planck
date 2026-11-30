@@ -21,6 +21,7 @@ use floem::{
     },
 };
 use im::Vector;
+use indexmap::IndexMap;
 use itertools::Itertools;
 use lapce_xi_rope::Rope;
 use lsp_types::{DocumentSymbol, DocumentSymbolResponse};
@@ -30,7 +31,7 @@ use planck_core::{
     line_ending::LineEnding, mode::Mode, movement::Movement, selection::Selection,
     syntax::Syntax,
 };
-use planck_rpc::proxy::ProxyResponse;
+use planck_rpc::proxy::{ProxyResponse, SearchMatch};
 use strum::{EnumMessage, IntoEnumIterator};
 use tracing::error;
 
@@ -63,6 +64,28 @@ pub mod kind;
 
 pub const DEFAULT_RUN_TOML: &str = include_str!("../../defaults/run.toml");
 
+/// Shorter input only matches file names; every line would hold one or two letters.
+const TEXT_SEARCH_MIN_CHARS: usize = 3;
+const TEXT_SEARCH_MAX_RESULTS: usize = 200;
+
+/// `item`, a line found inside a file, with the input highlighted, or `None` when
+/// the line no longer holds the input because it came from a search for older input.
+fn text_match(item: &PaletteItem, input: &str) -> Option<PaletteItem> {
+    let start = item
+        .filter_text
+        .to_ascii_lowercase()
+        .find(&input.to_ascii_lowercase());
+    // Non-ASCII case folding can't be checked byte for byte; trust the search then.
+    if start.is_none() && input.is_ascii() {
+        return None;
+    }
+    let mut item = item.clone();
+    item.indices = start
+        .map(|start| (start..start + input.len()).collect())
+        .unwrap_or_default();
+    Some(item)
+}
+
 #[derive(Clone, PartialEq, Eq)]
 pub enum PaletteStatus {
     Inactive,
@@ -93,6 +116,8 @@ pub struct PaletteData {
     pub index: RwSignal<usize>,
     pub preselect_index: RwSignal<Option<usize>>,
     pub items: RwSignal<im::Vector<PaletteItem>>,
+    /// Lines inside files matching the file palette's input, listed after `items`.
+    text_items: RwSignal<im::Vector<PaletteItem>>,
     pub filtered_items: ReadSignal<im::Vector<PaletteItem>>,
     pub input: RwSignal<PaletteInput>,
     kind: RwSignal<PaletteKind>,
@@ -128,6 +153,7 @@ impl PaletteData {
     ) -> Self {
         let status = cx.create_rw_signal(PaletteStatus::Inactive);
         let items = cx.create_rw_signal(im::Vector::new());
+        let text_items = cx.create_rw_signal(im::Vector::new());
         let preselect_index = cx.create_rw_signal(None);
         let index = cx.create_rw_signal(0);
         let references = cx.create_rw_signal(Vec::new());
@@ -152,7 +178,8 @@ impl PaletteData {
                 let tx = tx.clone();
                 // this effect only monitors items change
                 cx.create_effect(move |_| {
-                    let items = items.get();
+                    let mut items = items.get();
+                    items.append(text_items.get());
                     let input = input.get_untracked();
                     let run_id = run_id.get_untracked();
                     let preselect_index =
@@ -171,7 +198,8 @@ impl PaletteData {
                 if last_kind != Some(kind) {
                     return kind;
                 }
-                let items = items.get_untracked();
+                let mut items = items.get_untracked();
+                items.append(text_items.get_untracked());
                 let run_id = run_id.get_untracked();
                 if let Err(err) = tx.send((run_id, input.input, items, None)) {
                     tracing::error!("{:?}", err);
@@ -224,6 +252,7 @@ impl PaletteData {
             index,
             preselect_index,
             items,
+            text_items,
             filtered_items,
             input_editor,
             preview_editor,
@@ -300,6 +329,7 @@ impl PaletteData {
                     {
                         palette.run_inner(PaletteKind::WorkspaceSymbol);
                     }
+                    palette.search_text();
                 }
                 Some(new_input)
             });
@@ -466,15 +496,7 @@ impl PaletteData {
                     .into_iter()
                     .map(|full_path| {
                         // Strip the workspace prefix off the path, to avoid clutter
-                        let path =
-                            if let Some(workspace_path) = workspace.path.as_ref() {
-                                full_path
-                                    .strip_prefix(workspace_path)
-                                    .unwrap_or(&full_path)
-                                    .to_path_buf()
-                            } else {
-                                full_path.clone()
-                            };
+                        let path = workspace.relative_path(&full_path);
                         let filter_text = path.to_string_lossy().into_owned();
                         PaletteItem {
                             content: PaletteItemContent::File { path, full_path },
@@ -501,6 +523,80 @@ impl PaletteData {
     /// Initialize the palette with the files in the current workspace.
     fn get_files(&self) {
         self.get_files_and_prepend(None);
+    }
+
+    /// Searches inside the folders' files for the file palette's input, so plain
+    /// typing finds text as well as file names.
+    fn search_text(&self) {
+        let input = self.input.get_untracked();
+        if !matches!(input.kind, PaletteKind::File | PaletteKind::HelpAndFile)
+            || input.input.chars().count() < TEXT_SEARCH_MIN_CHARS
+        {
+            if !self.text_items.with_untracked(|items| items.is_empty()) {
+                self.text_items.set(im::Vector::new());
+            }
+            return;
+        }
+
+        let workspace = self.workspace.clone();
+        let text_items = self.text_items;
+        let palette_input = self.input;
+        let run_id = self.run_id;
+        let run_id_counter = self.run_id_counter.clone();
+        let pattern = input.input;
+        let send = create_ext_action(self.common.scope, {
+            let pattern = pattern.clone();
+            move |matches: IndexMap<PathBuf, Vec<SearchMatch>>| {
+                // Results for an older input arrive late; keep the newer ones.
+                if palette_input.with_untracked(|i| i.input != pattern) {
+                    return;
+                }
+                let items = matches
+                    .into_iter()
+                    .flat_map(|(full_path, matches)| {
+                        let path = workspace.relative_path(&full_path);
+                        matches.into_iter().map(move |m| PaletteItem {
+                            content: PaletteItemContent::TextMatch {
+                                path: path.clone(),
+                                location: EditorLocation {
+                                    path: full_path.clone(),
+                                    position: Some(EditorPosition::Line(
+                                        m.line.saturating_sub(1),
+                                    )),
+                                    scroll_offset: None,
+                                    ignore_unconfirmed: false,
+                                    same_editor_tab: false,
+                                },
+                            },
+                            filter_text: m
+                                .line_content
+                                .trim_end_matches(['\n', '\r'])
+                                .to_string(),
+                            score: 0,
+                            indices: Vec::new(),
+                        })
+                    })
+                    .take(TEXT_SEARCH_MAX_RESULTS)
+                    .collect();
+                // The list keys rows by run id and input; new rows for the same input
+                // need a new run id to be drawn.
+                run_id.set(run_id_counter.fetch_add(1, Ordering::Relaxed) + 1);
+                text_items.set(items);
+            }
+        });
+        // shortcut: the proxy sends every match and the list keeps the first
+        // TEXT_SEARCH_MAX_RESULTS; add a limit to the request if big repos get slow.
+        self.common.proxy.global_search(
+            pattern,
+            false,
+            false,
+            false,
+            move |result| {
+                if let Ok(ProxyResponse::GlobalSearchResponse { matches }) = result {
+                    send(matches);
+                }
+            },
+        );
     }
 
     /// Initialize the palette with the lines in the current document.
@@ -1131,7 +1227,8 @@ impl PaletteData {
                         },
                     );
                 }
-                PaletteItemContent::Reference { location, .. } => {
+                PaletteItemContent::Reference { location, .. }
+                | PaletteItemContent::TextMatch { location, .. } => {
                     self.common.internal_command.send(
                         InternalCommand::JumpToLocation {
                             location: location.clone(),
@@ -1269,7 +1366,11 @@ impl PaletteData {
         if let Some(item) = items.get(index) {
             match &item.content {
                 PaletteItemContent::PaletteHelp { .. } => {}
-                PaletteItemContent::File { .. } => {}
+                // A text match row already shows its line.
+                PaletteItemContent::File { .. }
+                | PaletteItemContent::TextMatch { .. } => {
+                    self.has_preview.set(false)
+                }
                 PaletteItemContent::Line { line, .. } => {
                     self.has_preview.set(true);
                     let editor = self.main_split.active_editor.get_untracked();
@@ -1399,6 +1500,7 @@ impl PaletteData {
         }
         self.has_preview.set(false);
         self.items.update(|items| items.clear());
+        self.text_items.update(|items| items.clear());
         self.input_editor.doc().reload(Rope::from(""), true);
         self.input_editor
             .cursor()
@@ -1474,6 +1576,7 @@ impl PaletteData {
         // NOTE: We collect into a Vec to sort as we are hitting a worst-case behavior in
         // `im::Vector` that can lead to a stack overflow!
         let mut filtered_items = Vec::new();
+        let mut text_matches = Vec::new();
         let mut indices = Vec::new();
         let mut filter_text_buf = Vec::new();
         for i in &items {
@@ -1481,6 +1584,13 @@ impl PaletteData {
             // wasting effort. This would happen, for example, on the user continuing to type.
             if run_id.load(std::sync::atomic::Ordering::Acquire) != current_run_id {
                 return None;
+            }
+
+            if let PaletteItemContent::TextMatch { .. } = i.content {
+                if let Some(item) = text_match(i, input) {
+                    text_matches.push(item);
+                }
+                continue;
             }
 
             indices.clear();
@@ -1506,6 +1616,7 @@ impl PaletteData {
         if run_id.load(std::sync::atomic::Ordering::Acquire) != current_run_id {
             return None;
         }
+        filtered_items.append(&mut text_matches);
         Some(filtered_items.into())
     }
 
@@ -1605,5 +1716,62 @@ impl KeyPressFocus for PaletteData {
 
     fn receive_char(&self, c: &str) {
         self.input_editor.receive_char(c);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(content: PaletteItemContent, filter_text: &str) -> PaletteItem {
+        PaletteItem {
+            content,
+            filter_text: filter_text.to_string(),
+            score: 0,
+            indices: Vec::new(),
+        }
+    }
+
+    fn text(line: &str) -> PaletteItem {
+        let location = EditorLocation {
+            path: PathBuf::from("/w/a.rs"),
+            position: None,
+            scroll_offset: None,
+            ignore_unconfirmed: false,
+            same_editor_tab: false,
+        };
+        let path = PathBuf::from("a.rs");
+        item(PaletteItemContent::TextMatch { path, location }, line)
+    }
+
+    #[test]
+    fn text_matches_follow_files_and_drop_stale_lines() {
+        let file = |p: &str| {
+            let content = PaletteItemContent::File {
+                path: PathBuf::from(p),
+                full_path: PathBuf::from(p),
+            };
+            item(content, p)
+        };
+        let items = im::vector![
+            text("    fn Parse_config() {"),
+            text("let parsing = 1;"),
+            file("src/parse.rs"),
+            file("src/main.rs"),
+        ];
+        let mut matcher =
+            nucleo::Matcher::new(nucleo::Config::DEFAULT.match_paths());
+        let run_id = Arc::new(AtomicU64::new(1));
+        let out = PaletteData::filter_items(run_id, 1, "parse", items, &mut matcher)
+            .unwrap();
+        let texts: Vec<_> = out.iter().map(|i| i.filter_text.as_str()).collect();
+        assert_eq!(texts, ["src/parse.rs", "    fn Parse_config() {"]);
+        assert_eq!(out[1].indices, (7..12).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn non_ascii_input_keeps_lines_the_search_found() {
+        assert!(text_match(&text("SEÑAL"), "señal").is_some());
+        assert!(text_match(&text("other"), "abc").is_none());
     }
 }

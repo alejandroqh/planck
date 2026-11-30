@@ -361,7 +361,7 @@ pub enum PlanckWorkbenchCommand {
     PaletteLine,
 
     #[strum(serialize = "palette")]
-    #[strum(message = "Go to File")]
+    #[strum(message = "Go to File or Text")]
     Palette,
 
     #[strum(message = "Go To Symbol In File")]

@@ -2271,6 +2271,50 @@ fn palette_item(
                 .style(|s| s.align_items(Some(AlignItems::Center)).max_width_full()),
             )
         }
+        PaletteItemContent::TextMatch { path, location } => {
+            let line = match location.position {
+                Some(EditorPosition::Line(line)) => line + 1,
+                _ => 0,
+            };
+            let hint = format!("{}:{line}", path.to_string_lossy());
+            // Indentation would push the match out of view.
+            let text = item.filter_text.trim_start().to_string();
+            let indent = item.filter_text.len() - text.len();
+            let text_indices: Vec<usize> = item
+                .indices
+                .iter()
+                .filter_map(|i| i.checked_sub(indent))
+                .collect();
+            let path = path.to_path_buf();
+            let style_path = path.clone();
+            container(
+                stack((
+                    svg(move || config.get().file_svg(&path).0).style(move |s| {
+                        let config = config.get();
+                        let size = config.ui.icon_size() as f32;
+                        let color = config.file_svg(&style_path).1;
+                        s.min_width(size)
+                            .size(size, size)
+                            .margin_right(5.0)
+                            .apply_opt(color, Style::color)
+                    }),
+                    label(move || hint.clone())
+                        .style(|s| s.margin_right(10.0).flex_shrink(0.0f32)),
+                    focus_text(
+                        move || text.clone(),
+                        move || text_indices.clone(),
+                        move || config.get().color(PlanckColor::EDITOR_FOCUS),
+                    )
+                    .style(move |s| {
+                        s.color(config.get().color(PlanckColor::EDITOR_DIM))
+                            .min_width(0.0)
+                            .flex_grow(1.0f32)
+                            .flex_basis(0.0)
+                    }),
+                ))
+                .style(|s| s.align_items(Some(AlignItems::Center)).max_width_full()),
+            )
+        }
         PaletteItemContent::DocumentSymbol {
             kind,
             name,
@@ -2645,15 +2689,32 @@ fn palette_content(
                             .and_then(|kind| keymaps.get(kind.str()))
                             .and_then(|maps| maps.first())
                     };
-                    container(palette_item(
-                        workspace,
-                        i,
-                        item,
-                        index,
-                        palette_item_height,
-                        config,
-                        keymap,
-                    ))
+                    let is_text = |item: &PaletteItem| {
+                        matches!(item.content, PaletteItemContent::TextMatch { .. })
+                    };
+                    let first_text = is_text(&item)
+                        && (i == 0
+                            || !items.with_untracked(|items| {
+                                items.get(i - 1).is_some_and(is_text)
+                            }));
+                    container(
+                        palette_item(
+                            workspace,
+                            i,
+                            item,
+                            index,
+                            palette_item_height,
+                            config,
+                            keymap,
+                        )
+                        .style(move |s| {
+                            s.apply_if(first_text, |s| {
+                                s.border_top(1.0).border_color(
+                                    config.get().color(PlanckColor::PLANCK_BORDER),
+                                )
+                            })
+                        }),
+                    )
                     .on_click_stop(move |_| {
                         clicked_index.set(Some(i));
                     })
