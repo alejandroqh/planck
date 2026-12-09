@@ -434,12 +434,15 @@ impl ProxyHandler for Dispatcher {
                 );
             }
             GitBlame { path } => {
-                let Some(buffer) = self.buffers.get(&path) else {
+                // A read-only buffer holds a hex dump or an error text, not the
+                // file's lines, so there is nothing to blame.
+                let Some(buffer) = self.buffers.get(&path).filter(|b| !b.read_only)
+                else {
                     self.respond_rpc(
                         id,
                         Err(RpcError {
                             code: 0,
-                            message: "buffer not open".to_string(),
+                            message: "no text buffer to blame".to_string(),
                         }),
                     );
                     return;
