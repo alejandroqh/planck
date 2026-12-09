@@ -2,7 +2,9 @@
 <component type="desktop-application">
     <id>io.github.alejandroqh.planck</id>
     <name>Planck</name>
-    <developer_name>Planck contributors</developer_name>
+    <developer id="io.github.alejandroqh">
+        <name>Planck contributors</name>
+    </developer>
     <summary>Fast, focused code editor</summary>
     <metadata_license>MIT</metadata_license>
     <project_license>Apache-2.0</project_license>
@@ -29,19 +31,19 @@
     <screenshots>
         <screenshot type="default" environment="plasma">
             <caption>Rust source code file opened in Planck</caption>
-            <image type="source" width="1728" height="1080">https://raw.githubusercontent.com/alejandroqh/planck/master/extra/images/linux/code-file-with-highlight.png</image>
+            <image type="source" width="1728" height="1080">https://raw.githubusercontent.com/alejandroqh/planck/v1.3.1/extra/images/linux/code-file-with-highlight.png</image>
         </screenshot>
         <screenshot environment="plasma">
             <caption>Binary file shown as a colored hex dump</caption>
-            <image type="source" width="1728" height="1080">https://raw.githubusercontent.com/alejandroqh/planck/master/extra/images/linux/hex-dump.png</image>
+            <image type="source" width="1728" height="1080">https://raw.githubusercontent.com/alejandroqh/planck/v1.3.1/extra/images/linux/hex-dump.png</image>
         </screenshot>
         <screenshot environment="plasma">
             <caption>Markdown source beside its rich view</caption>
-            <image type="source" width="1728" height="1080">https://raw.githubusercontent.com/alejandroqh/planck/master/extra/images/linux/markdown.png</image>
+            <image type="source" width="1728" height="1080">https://raw.githubusercontent.com/alejandroqh/planck/v1.3.1/extra/images/linux/markdown.png</image>
         </screenshot>
         <screenshot environment="plasma">
             <caption>Commit history in the Git Graph panel</caption>
-            <image type="source" width="1728" height="1080">https://raw.githubusercontent.com/alejandroqh/planck/master/extra/images/linux/git-graph.png</image>
+            <image type="source" width="1728" height="1080">https://raw.githubusercontent.com/alejandroqh/planck/v1.3.1/extra/images/linux/git-graph.png</image>
         </screenshot>
     </screenshots>
     <releases>
