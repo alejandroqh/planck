@@ -29,7 +29,19 @@
     <screenshots>
         <screenshot type="default" environment="plasma">
             <caption>Rust source code file opened in Planck</caption>
-            <image type="source" width="1000" height="700">https://raw.githubusercontent.com/alejandroqh/planck/master/extra/images/linux/code-file-with-highlight.png</image>
+            <image type="source" width="1728" height="1080">https://raw.githubusercontent.com/alejandroqh/planck/master/extra/images/linux/code-file-with-highlight.png</image>
+        </screenshot>
+        <screenshot environment="plasma">
+            <caption>Binary file shown as a colored hex dump</caption>
+            <image type="source" width="1728" height="1080">https://raw.githubusercontent.com/alejandroqh/planck/master/extra/images/linux/hex-dump.png</image>
+        </screenshot>
+        <screenshot environment="plasma">
+            <caption>Markdown source beside its rich view</caption>
+            <image type="source" width="1728" height="1080">https://raw.githubusercontent.com/alejandroqh/planck/master/extra/images/linux/markdown.png</image>
+        </screenshot>
+        <screenshot environment="plasma">
+            <caption>Commit history in the Git Graph panel</caption>
+            <image type="source" width="1728" height="1080">https://raw.githubusercontent.com/alejandroqh/planck/master/extra/images/linux/git-graph.png</image>
         </screenshot>
     </screenshots>
     <releases>
