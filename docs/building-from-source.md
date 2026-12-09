@@ -55,5 +55,7 @@ flatpak install flathub org.freedesktop.Platform//25.08
 extra/linux/flatpak.sh   # writes dist/planck-<arch>.flatpak
 ```
 
+To build without network access, download the grammar archives that `planck-app/build.rs` lists (same file names) into a folder and set `PLANCK_GRAMMARS_DIR` to it.
+
 A binary built on a distribution with a newer glibc than the runtime's (2.42) does not start inside the Flatpak; the release workflow builds on Ubuntu 22.04.
 

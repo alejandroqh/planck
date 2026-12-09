@@ -40,6 +40,7 @@ const ASSETS: &[(&str, &str)] = &[
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-env-changed=PLANCK_GRAMMARS_DIR");
     println!("cargo:rustc-env=PLANCK_GRAMMARS_RELEASE={RELEASE}");
 
     let os = env::var("CARGO_CFG_TARGET_OS").unwrap();
@@ -63,21 +64,30 @@ fn fetch(name: &str, dest: &Path) {
         return;
     }
 
-    let url = format!(
-        "https://github.com/alejandroqh/planck/releases/download/{RELEASE}/{name}"
-    );
-    let status = Command::new("curl")
-        .args(["-fsSL", "--retry", "3", "-o"])
-        .arg(dest)
-        .arg(&url)
-        .status()
-        .expect("curl is needed to fetch the grammars");
-    assert!(status.success(), "failed to download {url}");
+    // Offline builds (Flathub) put the files of `RELEASE` in this folder first.
+    let from = if let Ok(dir) = env::var("PLANCK_GRAMMARS_DIR") {
+        let src = Path::new(&dir).join(name);
+        fs::copy(&src, dest)
+            .unwrap_or_else(|e| panic!("can't copy {}: {e}", src.display()));
+        src.display().to_string()
+    } else {
+        let url = format!(
+            "https://github.com/alejandroqh/planck/releases/download/{RELEASE}/{name}"
+        );
+        let status = Command::new("curl")
+            .args(["-fsSL", "--retry", "3", "-o"])
+            .arg(dest)
+            .arg(&url)
+            .status()
+            .expect("curl is needed to fetch the grammars");
+        assert!(status.success(), "failed to download {url}");
+        url
+    };
 
     let got = sha256(dest);
     if got.as_deref() != Some(hash) {
         let _ = fs::remove_file(dest);
-        panic!("{url} has sha256 {got:?}, expected {hash}");
+        panic!("{from} has sha256 {got:?}, expected {hash}");
     }
 }
 
