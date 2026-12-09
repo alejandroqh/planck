@@ -1,5 +1,13 @@
 # Changelog
 
+## Planck 1.3.1 (2026-12-09)
+
+### Features
+- Flatpak bundles for amd64 and arm64 on the releases page, installed with `flatpak install planck-x86_64.flatpak`. The terminal and language servers run on the host, not in the sandbox, so they see the same shell and tools as the other packages
+
+### Bug Fixes
+- Line blame no longer shows on the hex dump of a binary file
+
 ## Planck 1.3.0 (2026-11-30)
 
 ### Features
