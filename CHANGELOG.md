@@ -1,5 +1,10 @@
 # Changelog
 
+## Planck 1.3.2 (2026-12-09)
+
+### Changes
+- Packaging only, the editor is unchanged: the build can take the grammar archives from a local folder (`PLANCK_GRAMMARS_DIR`) instead of downloading them, so Planck can be built without network access
+
 ## Planck 1.3.1 (2026-12-09)
 
 ### Features

@@ -47,6 +47,11 @@
         </screenshot>
     </screenshots>
     <releases>
+        <release version="1.3.2" date="2026-12-09" type="stable">
+            <description>
+                <p>Packaging changes only: Planck can be built without network access. The editor is unchanged.</p>
+            </description>
+        </release>
         <release version="1.3.1" date="2026-12-09" type="stable">
             <description>
                 <p>Planck is available as a Flatpak bundle, with its terminal and language servers running on the host. Line blame no longer shows on hex dumps of binary files.</p>
