@@ -1,6 +1,6 @@
 name: Release
 
-# Builds .deb and .rpm for amd64 and arm64 and a universal macOS .dmg, then
+# Builds .deb, .rpm and .flatpak for amd64 and arm64 and a universal macOS .dmg, then
 # publishes them as a GitHub release. A v* tag makes a stable release; running
 # it by hand makes the "nightly" prerelease.
 on:
@@ -55,6 +55,13 @@ jobs:
         run: |
           cargo deb --no-build --output dist/
           cargo generate-rpm --output dist/
+
+      - name: Package flatpak
+        run: |
+          sudo apt-get install -y flatpak
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive flathub org.freedesktop.Platform//25.08
+          extra/linux/flatpak.sh
 
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
         with:

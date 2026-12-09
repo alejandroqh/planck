@@ -22,6 +22,8 @@ use planck_rpc::{
 };
 use polling::PollMode;
 
+use crate::flatpak;
+
 const READ_BUFFER_SIZE: usize = 0x10_0000;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -296,15 +298,24 @@ impl Terminal {
     }
 
     fn program(profile: &TerminalProfile) -> Option<Shell> {
-        if let Some(command) = &profile.command {
-            if let Some(arguments) = &profile.arguments {
-                Some(Shell::new(command.to_owned(), arguments.to_owned()))
-            } else {
-                Some(Shell::new(command.to_owned(), Vec::new()))
-            }
-        } else {
-            None
+        let args = profile.arguments.clone().unwrap_or_default();
+        if flatpak::in_flatpak() {
+            let mut env = profile.environment.clone().unwrap_or_default();
+            // not "alacritty": the host may lack that terminfo entry
+            env.entry("TERM".to_string())
+                .or_insert_with(|| "xterm-256color".to_string());
+            env.entry("COLORTERM".to_string())
+                .or_insert_with(|| "truecolor".to_string());
+            let shell = profile.command.clone().unwrap_or_else(flatpak::host_shell);
+            return Some(Shell::new(
+                flatpak::SPAWN.to_string(),
+                flatpak::host_args(&shell, &args, &env),
+            ));
         }
+        profile
+            .command
+            .as_ref()
+            .map(|command| Shell::new(command.to_owned(), args))
     }
 }
 

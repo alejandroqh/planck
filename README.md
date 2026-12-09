@@ -52,9 +52,11 @@ disabled = true
 
 ## Installation
 
-Pre-built packages for Linux (`.deb` and `.rpm`, amd64 and arm64) and macOS (Apple Silicon `.dmg`) are published on the [releases page](https://github.com/alejandroqh/planck/releases). To compile from source, follow the [guide](docs/building-from-source.md).
+Pre-built packages for Linux (`.deb`, `.rpm` and `.flatpak`, amd64 and arm64) and macOS (Apple Silicon `.dmg`) are published on the [releases page](https://github.com/alejandroqh/planck/releases). To compile from source, follow the [guide](docs/building-from-source.md).
 
 The Linux packages install the `planck` command. On macOS, choose **Planck › Install 'planck' Shell Command** once. After that, `planck file.txt` opens the file in Planck, and so does `planck .` for the current folder. If Planck is already running, they open in its window.
+
+The Flatpak installs with `flatpak install planck-x86_64.flatpak` and does not update itself. It reads and writes your files directly, and its terminal and language servers run on the host, not in the sandbox, so it asks for the `org.freedesktop.Flatpak` permission.
 
 ## Contributing
 

@@ -39,7 +39,7 @@ Once Planck is compiled, the executable will be available in `$HOME/.cargo/bin/p
 
 ## Building release packages
 
-Release packages are built by `.github/workflows/release.yml`: a `.deb` and an `.rpm` for amd64 and arm64 on native GitHub runners, and an arm64 `.dmg` on macOS. To build the Linux packages locally:
+Release packages are built by `.github/workflows/release.yml`: a `.deb`, an `.rpm` and a `.flatpak` for amd64 and arm64 on native GitHub runners, and an arm64 `.dmg` on macOS. To build the Linux packages locally:
 
 ```bash
 cargo install cargo-deb cargo-generate-rpm
@@ -47,4 +47,13 @@ cargo build --profile release-lto --package planck-app --no-default-features --f
 cargo deb --no-build --output dist/
 cargo generate-rpm --output dist/
 ```
+
+The Flatpak bundle wraps the same binary, so it needs `flatpak` and the runtime but no SDK:
+
+```bash
+flatpak install flathub org.freedesktop.Platform//25.08
+extra/linux/flatpak.sh   # writes dist/planck-<arch>.flatpak
+```
+
+A binary built on a distribution with a newer glibc than the runtime's (2.42) does not start inside the Flatpak; the release workflow builds on Ubuntu 22.04.
 

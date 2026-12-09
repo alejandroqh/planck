@@ -36,7 +36,7 @@ use super::{
         handle_plugin_server_message,
     },
 };
-use crate::{buffer::Buffer, plugin::PluginCatalogRpcHandler};
+use crate::{buffer::Buffer, flatpak, plugin::PluginCatalogRpcHandler};
 
 const HEADER_CONTENT_LENGTH: &str = "content-length";
 const HEADER_CONTENT_TYPE: &str = "content-type";
@@ -433,12 +433,22 @@ impl LspClient {
         workspace: Option<&PathBuf>,
         config: &LspServerConfig,
     ) -> Result<Child> {
-        let mut process = Command::new(&config.command);
+        let mut process = if flatpak::in_flatpak() {
+            let mut process = Command::new(flatpak::SPAWN);
+            process.args(flatpak::host_args(
+                &config.command,
+                &config.args,
+                &config.env,
+            ));
+            process
+        } else {
+            let mut process = Command::new(&config.command);
+            process.args(&config.args).envs(&config.env);
+            process
+        };
         if let Some(workspace) = workspace {
             process.current_dir(workspace);
         }
-
-        process.args(&config.args).envs(&config.env);
 
         #[cfg(target_os = "windows")]
         let process = process.creation_flags(0x08000000);
